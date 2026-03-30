@@ -21,6 +21,9 @@ double ss_cm_per_microsec = (SPEED_OF_SOUND * 100) / pow(10, 6);
 double previous_err  = 0;
 double accumulated_err = 0;
 
+unsigned long last_time;
+double dt;
+
 void setup() {
   pinMode(TRIGGER_PIN, OUTPUT);
   pinMode(ECHO_PIN, INPUT);
@@ -31,6 +34,8 @@ void setup() {
   /* Inital Condition */
   // 90 degree
   servo.write(90);
+
+  last_time = millis();
 }
 void loop() {
   PID();
@@ -56,18 +61,26 @@ double calc_distance() {
 void PID() {
   double distance = calc_distance();
 
+  unsigned long now = millis();
+  dt = (double) (now - lastTime) / 1000.0;
+  lastTime = now;
+
   double ref_dist = 18.0;
   double current_err = (ref_dist - distance);
+  
+  accumulated_err += (current_err * dt);
 
-  double Pvalue = current_err * KP;
-  double Ivalue = accumulated_err * KI;
+  double Pvalue = KP * current_err;
+  double Ivalue = KI * accumulated_err;
 
-  // Here, time is not considered. (??)
-  double Dvalue = (current_err - previous_err) * KD;
+  // Here, time is considered now.
+  double Dvalue = KD * ((current_err - previous_err) / dt);
   double PIDvalue = Pvalue + Ivalue + Dvalue;
 
   previous_err = current_err;
-  accumulated_err += current_err;
+
+  /* Considered Above. */
+  // accumulated_err += current_err;
 
   int Fvalue = floor(PIDvalue);
   Fvalue = map(Fvalue, -135, 135, 45, 135); // ??
